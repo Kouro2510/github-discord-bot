@@ -36,9 +36,9 @@ const STATE_FILE = process.env.STATE_FILE || 'state.json';
 async function loadState() {
   try {
     const s = JSON.parse(await readFile(STATE_FILE, 'utf8'));
-    return { lastCheck: s.lastCheck ?? {}, seen: s.seen ?? [] };
+    return { lastCheck: s.lastCheck ?? {}, seen: s.seen ?? [], pushInit: s.pushInit ?? {} };
   } catch {
-    return { lastCheck: {}, seen: [] };
+    return { lastCheck: {}, seen: [], pushInit: {} };
   }
 }
 
@@ -48,12 +48,10 @@ const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 async function pollOnce(channel) {
   for (const repo of config.repos) {
     try {
-      const embeds = await collectEvents(repo, state, { notifyCiStart: config.notifyCiStart });
-      // Discord cho tối đa 10 embed mỗi tin nhắn.
-      for (let i = 0; i < embeds.length; i += 10) {
-        await channel.send({ embeds: embeds.slice(i, i + 10) });
-      }
-      if (embeds.length) console.log(`[${repo}] đã gửi ${embeds.length} thông báo`);
+      const messages = await collectEvents(repo, state, { notifyCiStart: config.notifyCiStart });
+      // Mỗi sự kiện một tin nhắn để nút bấm nằm ngay dưới embed tương ứng.
+      for (const message of messages) await channel.send(message);
+      if (messages.length) console.log(`[${repo}] đã gửi ${messages.length} thông báo`);
     } catch (err) {
       console.error(`[${repo}] lỗi khi kiểm tra:`, err.message);
     }
